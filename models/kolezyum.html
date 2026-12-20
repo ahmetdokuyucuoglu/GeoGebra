@@ -1,16 +1,9 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="tr">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>GeoGebra etkinliği</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23162b49'/%3E%3Cpath d='M32 12 50 22v20L32 52 14 42V22zM14 22l18 10 18-10M32 32v20' fill='none' stroke='%23fff' stroke-width='3'/%3E%3C/svg%3E">
-  <script>
-    // HER MODEL İÇİN YALNIZCA BU İKİ SATIRI DEĞİŞTİRİN.
-    // .ggb dosyası ve bu HTML dosyası, models klasöründe yan yana bulunmalı.
-    const MODEL_DOSYASI = 'kolezyum.ggb';
-    const MODEL_ADI = 'Kolezyum';
-  </script>
+  <title>Kolezyum · GeoGebra</title>
   <style>
     * { box-sizing: border-box; }
     body { margin: 0; background: #f4f6fa; color: #162b49; font: 16px/1.5 system-ui, sans-serif; }
@@ -32,20 +25,99 @@
     .loading p { max-width: 520px; }
     .hint { color: #506178; margin: 16px 0 0; }
     @media (max-width: 600px) { main { padding: 16px 10px; } header { padding: 18px 16px; } .download { margin-left: 0; } .frame { min-height: 480px; } }
+
+    /* Tam ekran: GeoGebra'nın iç ölçeklendirmesi yerine çerçeve büyütülür. */
+    body.fullscreen-open { overflow: hidden; }
+
+    #frame.is-fullscreen {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      min-width: 0;
+      min-height: 0;
+      max-width: none;
+      max-height: none;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      border-radius: 0;
+      overflow: hidden;
+      background: #fff;
+      z-index: 10000;
+    }
+
+    #frame::backdrop { background: #fff; }
+
+    #frame.is-fullscreen #ggb-element {
+      position: absolute !important;
+      inset: 0 !important;
+      width: 100% !important;
+      height: 100% !important;
+      max-width: none !important;
+      max-height: none !important;
+      margin: 0 !important;
+      padding: 0 !important;
+    }
+
+    /* GeoGebra'nın eklediği ortalama boşluğunu da etkisiz kıl. */
+    #frame.is-fullscreen .applet_scaler {
+      margin-top: 0 !important;
+      margin-left: 0 !important;
+    }
+
+    #fullscreen-enter { gap: 8px; }
+    #fullscreen-enter svg, #fullscreen-exit svg {
+      width: 18px;
+      height: 18px;
+      flex: 0 0 18px;
+    }
+
+    #fullscreen-exit {
+      display: none;
+      position: absolute;
+      z-index: 10001;
+      top: 12px;
+      right: 12px;
+      top: max(12px, env(safe-area-inset-top));
+      right: max(12px, env(safe-area-inset-right));
+      gap: 7px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, .15);
+    }
+
+    #frame.is-fullscreen #fullscreen-exit { display: inline-flex; }
   </style>
+  <script>
+    // HER MODEL İÇİN YALNIZCA BU İKİ SATIRI DEĞİŞTİRİN.
+    // .ggb dosyası ve bu HTML dosyası, models klasöründe yan yana bulunmalı.
+    const MODEL_DOSYASI = 'kolezyum.ggb';
+    const MODEL_ADI = 'Kolezyum';
+  </script>
 </head>
 <body>
   <header>
     <a href="../index.html">← Model galerisine dön</a>
-    <h1 id="model-title">Etkileşimli model</h1>
+    <h1 id="model-title">Kolezyum</h1>
   </header>
   <main>
     <div class="tools" aria-label="Model görünümü">
       <button id="view-3d" type="button" disabled>3B model</button>
       <button id="view-controls" type="button" disabled>Model ve sürgüler</button>
+      <button id="fullscreen-enter" type="button" aria-controls="frame" aria-pressed="false" disabled>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M3 16v3a2 2 0 0 0 2 2h3"/>
+        </svg>
+        Tam ekran
+      </button>
     </div>
     <div class="frame" id="frame">
       <div id="ggb-element"></div>
+      <button id="fullscreen-exit" type="button" aria-label="Tam ekrandan çık">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3"/>
+        </svg>
+        Tam ekrandan çık
+      </button>
       <div class="loading" id="loading">
         <p id="status" role="status" aria-live="polite">Model yükleniyor…</p>
         <button id="retry" type="button" hidden>Yeniden dene</button>
@@ -64,12 +136,21 @@
     const retry = document.getElementById('retry');
     const view3d = document.getElementById('view-3d');
     const viewControls = document.getElementById('view-controls');
+    const fullscreenEnter = document.getElementById('fullscreen-enter');
+    const fullscreenExit = document.getElementById('fullscreen-exit');
     let api;
     let activeView = 'saved';
     let loadingTimer;
     let resizeTimer;
+    let resizeFrame;
+    let lastSize;
+    let lastControlsPerspective;
+    let fallbackFullscreen = false;
+    let fullscreenTransition = false;
     const size = () => ({ width: Math.max(1, Math.floor(frame.clientWidth)), height: Math.max(1, Math.floor(frame.clientHeight)) });
     const controlsPerspective = () => frame.clientWidth < 700 ? 'T/G' : 'GT';
+    const nativeFullscreenElement = () => document.fullscreenElement || document.webkitFullscreenElement || null;
+
     function fail(message) {
       clearTimeout(loadingTimer);
       status.textContent = message;
@@ -83,18 +164,109 @@
     });
     viewControls.addEventListener('click', () => {
       if (!api) return;
-      api.setPerspective(controlsPerspective());
+      lastControlsPerspective = controlsPerspective();
+      api.setPerspective(lastControlsPerspective);
       activeView = 'controls';
     });
-    window.addEventListener('resize', () => {
-      clearTimeout(resizeTimer);
-      resizeTimer = setTimeout(() => {
-        if (!api) return;
-        const currentSize = size();
+
+    // Do not scale a screenshot or a fixed-size applet: give GeoGebra the
+    // actual width and height of its visible container.
+    function resizeApplet(force = false) {
+      if (!api) return;
+      const currentSize = size();
+      if (force || !lastSize || currentSize.width !== lastSize.width || currentSize.height !== lastSize.height) {
         api.setSize(currentSize.width, currentSize.height);
-        if (activeView === 'controls') api.setPerspective(controlsPerspective());
-      }, 180);
+        lastSize = currentSize;
+      }
+      if (activeView === 'controls') {
+        const perspective = controlsPerspective();
+        if (perspective !== lastControlsPerspective) {
+          api.setPerspective(perspective);
+          lastControlsPerspective = perspective;
+        }
+      }
+    }
+
+    function scheduleResize() {
+      cancelAnimationFrame(resizeFrame);
+      resizeFrame = requestAnimationFrame(() => resizeApplet());
+      clearTimeout(resizeTimer);
+      // A final resize after the fullscreen/rotation transition settles.
+      resizeTimer = setTimeout(() => resizeApplet(true), 180);
+    }
+
+    function syncFullscreen() {
+      const isFullscreen = nativeFullscreenElement() === frame || fallbackFullscreen;
+      const wasFullscreen = frame.classList.contains('is-fullscreen');
+      frame.classList.toggle('is-fullscreen', isFullscreen);
+      document.body.classList.toggle('fullscreen-open', isFullscreen);
+      fullscreenEnter.setAttribute('aria-pressed', String(isFullscreen));
+      scheduleResize();
+      if (wasFullscreen !== isFullscreen) {
+        if (isFullscreen) {
+          fullscreenExit.focus({ preventScroll: true });
+        } else {
+          fullscreenEnter.focus({ preventScroll: true });
+        }
+      }
+    }
+
+    async function enterFullscreen() {
+      if (!api || fullscreenTransition || nativeFullscreenElement() === frame || fallbackFullscreen) return;
+      fullscreenTransition = true;
+      try {
+        const request = frame.requestFullscreen || frame.webkitRequestFullscreen;
+        if (typeof request === 'function') {
+          try {
+            await request.call(frame);
+          } catch (error) {
+            // When fullscreen is unavailable, still fill the browser viewport.
+            fallbackFullscreen = true;
+          }
+        } else {
+          fallbackFullscreen = true;
+        }
+        syncFullscreen();
+      } finally {
+        fullscreenTransition = false;
+      }
+    }
+
+    async function exitFullscreen() {
+      if (fullscreenTransition) return;
+      fullscreenTransition = true;
+      try {
+        if (fallbackFullscreen) {
+          fallbackFullscreen = false;
+        } else if (nativeFullscreenElement() === frame) {
+          const exit = document.exitFullscreen || document.webkitExitFullscreen;
+          if (typeof exit === 'function') {
+            try { await exit.call(document); }
+            catch (error) { /* The browser also allows exiting with Esc. */ }
+          }
+        }
+        syncFullscreen();
+      } finally {
+        fullscreenTransition = false;
+      }
+    }
+
+    fullscreenEnter.addEventListener('click', enterFullscreen);
+    fullscreenExit.addEventListener('click', exitFullscreen);
+    document.addEventListener('fullscreenchange', syncFullscreen);
+    document.addEventListener('webkitfullscreenchange', syncFullscreen);
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && fallbackFullscreen) {
+        event.preventDefault();
+        exitFullscreen();
+      }
     });
+    window.addEventListener('resize', scheduleResize);
+    if ('ResizeObserver' in window) {
+      const frameObserver = new ResizeObserver(scheduleResize);
+      frameObserver.observe(frame);
+    }
+
     async function start() {
       if (location.protocol === 'file:') {
         status.textContent = 'Modeli görüntülemek için bu sayfayı GitHub Pages bağlantısından açın. HTML ve .ggb dosyalarını aynı models klasörüne yükleyin. Bilgisayarda modeli doğrudan GeoGebra ile açabilirsiniz.';
@@ -111,7 +283,7 @@
           return;
         }
       } catch (error) {
-        fail('Model dosyasına erişilemedi. İnternet bağlantısını ve modelin siteye yüklendiğini kontrol edin.');
+        fail('Model dosyasına erişilemedi. İnternet bağlantınızı ve modelin siteye yüklendiğini kontrol edin.');
         return;
       }
       const script = document.createElement('script');
@@ -132,10 +304,10 @@
             showMenuBar: false,
             showResetIcon: true,
             showZoomButtons: true,
-            showFullscreenButton: true,
+            showFullscreenButton: false,
             enableShiftDragZoom: true,
             enableRightClick: false,
-enableFileFeatures: false,
+            enableFileFeatures: false,
             enableLabelDrags: false,
             useBrowserForJS: false,
             appletOnLoad: loadedApi => {
@@ -144,8 +316,8 @@ enableFileFeatures: false,
               loading.hidden = true;
               view3d.disabled = false;
               viewControls.disabled = false;
-              const currentSize = size();
-              api.setSize(currentSize.width, currentSize.height);
+              fullscreenEnter.disabled = false;
+              resizeApplet(true);
             }
           };
           const applet = new GGBApplet(params, true);
